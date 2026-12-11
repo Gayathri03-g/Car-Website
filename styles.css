@@ -1,0 +1,1539 @@
+/* ==========================================================================
+   Readability improvements — larger supporting text across the site
+   Added after the original styles so these values take precedence.
+   ========================================================================== */
+:root {
+  --asphalt: #07080a;
+  --graphite: #121418;
+  --fog: #b5bac2;
+  --bone: #edeae4;
+  --xenon: #cfe3ff;
+  --taillight: #e1251b;
+  --hairline: rgba(237, 234, 228, 0.16);
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --font-display: "Archivo", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --gutter: clamp(20px, 4vw, 56px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+html {
+  background-color: var(--asphalt);
+  color: var(--bone);
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: clamp(18px, 1.4vw, 22px);
+  line-height: 1.6;
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--asphalt);
+  color: var(--bone);
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+body.is-loading {
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* Native cursor hidden only on fine pointer desktop without reduced motion */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: none !important;
+  }
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+img,
+canvas {
+  display: block;
+}
+
+/* Focus-visible xenon bar */
+:focus-visible {
+  outline: 1px solid var(--xenon);
+  outline-offset: 4px;
+}
+
+/* Typography Roles */
+.display {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-variation-settings: "wdth" 125;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.06;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: clamp(14px, 1.05vw, 17px);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+}
+
+.section-eyebrow {
+  color: var(--fog);
+  margin-bottom: 16px;
+}
+
+/* Line-by-line Reveal Mask */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.08em;
+}
+
+.line-inner {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 0.9s var(--ease);
+}
+
+.is-revealed .line-inner {
+  transform: translateY(0);
+}
+
+.line-mask:nth-child(2) .line-inner {
+  transition-delay: 0.08s;
+}
+
+.line-mask:nth-child(3) .line-inner {
+  transition-delay: 0.16s;
+}
+
+.text-link {
+  display: inline-block;
+  color: var(--bone);
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 4px;
+  transition: border-color 0.4s var(--ease), color 0.4s var(--ease);
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+  color: var(--xenon);
+  border-color: var(--xenon);
+}
+
+/* ==========================================================================
+   Film Grain Overlay (drawn once to offscreen canvas, shifted ~8fps in JS)
+   ========================================================================== */
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  opacity: 0.035;
+  background-repeat: repeat;
+}
+
+/* ==========================================================================
+   Custom Cursor ("The Headlight")
+   ========================================================================== */
+.cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1200;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+  will-change: transform;
+}
+
+html.has-custom-cursor .cursor.is-visible {
+  opacity: 1;
+}
+
+.cursor-ring {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--xenon);
+  transition: transform 0.35s var(--ease), opacity 0.25s var(--ease);
+}
+
+.cursor-dot {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--xenon);
+  transition: transform 0.25s var(--ease), opacity 0.2s var(--ease);
+}
+
+.cursor-bar {
+  position: absolute;
+  top: -1px;
+  left: -22px;
+  width: 44px;
+  height: 2px;
+  background-color: var(--xenon);
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.35s var(--ease), opacity 0.2s var(--ease), background-color 0.12s linear;
+}
+
+.cursor-label {
+  position: absolute;
+  top: -8px;
+  left: 30px;
+  color: var(--xenon);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.25s var(--ease), transform 0.35s var(--ease), color 0.12s linear;
+}
+
+.cursor.is-bar .cursor-ring,
+.cursor.is-bar .cursor-dot {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.cursor.is-bar .cursor-bar {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.cursor.is-bar .cursor-label {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.cursor.is-pressed .cursor-bar {
+  background-color: #ffffff;
+}
+
+.cursor.is-pressed .cursor-dot {
+  background-color: #ffffff;
+}
+
+.cursor.is-pressed .cursor-label {
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Preloader
+   ========================================================================== */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background-color: var(--asphalt);
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+  transition: opacity 0.8s var(--ease), visibility 0.8s var(--ease);
+}
+
+.preloader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preloader-inner {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.preloader-brand {
+  font-size: clamp(48px, 6vw, 88px);
+  font-weight: 500;
+  color: var(--bone);
+}
+
+.preloader-track {
+  width: 100%;
+  height: 1px;
+  background-color: var(--hairline);
+  position: relative;
+  overflow: hidden;
+}
+
+.preloader-line {
+  width: 100%;
+  height: 1px;
+  background-color: var(--xenon);
+  transform-origin: center center;
+  transform: scaleX(0);
+  transition: transform 0.2s linear, background-color 0.18s linear;
+}
+
+.preloader.is-flash .preloader-line {
+  background-color: #ffffff;
+}
+
+.preloader-meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  color: var(--fog);
+}
+
+/* ==========================================================================
+   Navigation
+   ========================================================================== */
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px var(--gutter);
+  background: transparent;
+  mix-blend-mode: difference;
+  color: #ffffff;
+  transition: transform 0.55s var(--ease);
+}
+
+.nav.is-hidden {
+  transform: translateY(-100%);
+}
+
+.nav-brand {
+  font-size: clamp(22px, 1.8vw, 30px);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 40px);
+}
+
+.nav-link {
+  position: relative;
+  padding: 4px 0;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background-color: var(--bone);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.4s var(--ease);
+}
+
+.nav-link:hover::after,
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* ==========================================================================
+   Pinned Scrollytelling Wrapper & Sticky Stage
+   ========================================================================== */
+.pinned-section {
+  position: relative;
+  width: 100%;
+  background-color: var(--asphalt);
+  /* Never set overflow: hidden on ancestors of a sticky stage */
+}
+
+.sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background-color: var(--asphalt);
+}
+
+.sequence-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--asphalt);
+  transition: opacity 0.1s linear;
+}
+
+.stage-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background-color: var(--hairline);
+  z-index: 20;
+}
+
+.stage-progress-fill {
+  width: 100%;
+  height: 1px;
+  background-color: var(--xenon);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+/* ==========================================================================
+   Section 1 — Hero
+   ========================================================================== */
+.hero-hud {
+  position: absolute;
+  left: var(--gutter);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  color: var(--bone);
+  pointer-events: none;
+}
+
+.hud-chapter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(18px, 1.4vw, 22px);
+}
+
+.hud-tick {
+  width: 14px;
+  height: 3px;
+  background-color: var(--taillight);
+}
+
+.hud-dim {
+  color: var(--fog);
+}
+
+.hud-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hud-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-label {
+  color: var(--fog);
+  font-size: clamp(13px, 0.9vw, 15px);
+}
+
+.hud-value {
+  color: var(--bone);
+  font-size: clamp(16px, 1.25vw, 20px);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chapters placed in empty upper sky so they never cross the car */
+.hero-chapters {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+
+.hero-chapter {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  top: clamp(82px, 10vh, 118px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+}
+
+.hero-chapter.is-active {
+  opacity: 1;
+}
+
+.hero-chapter.is-active .hero-discover {
+  pointer-events: auto;
+}
+
+.hero-title {
+  font-size: clamp(64px, 9.5vw, 156px);
+  font-weight: 500;
+  color: var(--bone);
+}
+
+.hero-chapter-title {
+  font-size: clamp(52px, 7.6vw, 128px);
+  font-weight: 500;
+  color: var(--bone);
+  max-width: 18ch;
+}
+
+.hero-sub {
+  margin-top: 16px;
+  font-size: clamp(20px, 1.8vw, 28px);
+  color: var(--bone);
+  max-width: 52ch;
+}
+
+.scroll-hint {
+  margin-top: clamp(20px, 3vh, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--xenon);
+}
+
+.scroll-hint-line {
+  width: 1px;
+  height: 36px;
+  background-color: var(--xenon);
+  transform-origin: top center;
+  animation: pulseLine 2.2s var(--ease) infinite;
+}
+
+@keyframes pulseLine {
+  0% {
+    transform: scaleY(0.2);
+    opacity: 0.25;
+  }
+
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleY(0.2);
+    opacity: 0.25;
+  }
+}
+
+.hero-specs {
+  margin-top: 18px;
+  font-size: clamp(15px, 1.2vw, 19px);
+  color: var(--xenon);
+}
+
+.hero-discover {
+  margin-top: 18px;
+}
+
+@media (max-width: 767px) {
+  .hero-hud {
+    top: auto;
+    bottom: 24px;
+    transform: none;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    right: var(--gutter);
+    gap: 12px;
+  }
+
+  .hud-metrics {
+    flex-direction: row;
+    gap: 18px;
+  }
+
+  .hero-chapter {
+    top: clamp(76px, 11vh, 108px);
+  }
+}
+
+/* ==========================================================================
+   Section 2 — Statement (not pinned, 100vh)
+   ========================================================================== */
+.statement-section {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(64px, 10vh, 120px) var(--gutter);
+  background-color: var(--asphalt);
+  border-top: 1px solid var(--hairline);
+}
+
+.statement-inner {
+  width: 100%;
+  max-width: 1200px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.statement-text {
+  font-size: clamp(46px, 6.2vw, 108px);
+  font-weight: 500;
+  line-height: 1.08;
+  max-width: 20ch;
+}
+
+.word-reveal-word {
+  display: inline-block;
+  opacity: 0.15;
+  transition: opacity 0.25s linear;
+}
+
+/* ==========================================================================
+   Section 3 — Dismantle (pinned)
+   ========================================================================== */
+.dismantle-section {
+  border-top: 1px solid var(--hairline);
+}
+
+.dismantle-header {
+  position: absolute;
+  top: clamp(76px, 9vh, 108px);
+  left: var(--gutter);
+  z-index: 15;
+  pointer-events: none;
+}
+
+.dismantle-title {
+  font-size: clamp(48px, 6vw, 96px);
+  font-weight: 500;
+}
+
+.dismantle-callouts {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+}
+
+.callout {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+
+.callout.is-visible {
+  opacity: 1;
+}
+
+.callout-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.callout-line {
+  stroke: var(--hairline);
+  stroke-width: 1;
+  fill: none;
+}
+
+.callout.is-visible .callout-line {
+  stroke: rgba(207, 227, 255, 0.45);
+}
+
+.callout-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  margin-top: -3px;
+  background-color: var(--xenon);
+  border-radius: 50%;
+}
+
+.callout-box {
+  position: absolute;
+  max-width: 340px;
+  border-left: 2px solid var(--xenon);
+  background-color: var(--asphalt);
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.callout-label {
+  color: var(--xenon);
+  font-size: clamp(14px, 1vw, 16px);
+  margin-bottom: 4px;
+}
+
+.callout-text {
+  color: var(--bone);
+  font-size: clamp(16px, 1.2vw, 19px);
+  line-height: 1.4;
+  max-width: 26ch;
+}
+
+@media (max-width: 767px) {
+  .callout-box {
+    max-width: 200px;
+    padding: 8px 10px;
+  }
+
+  .callout-text {
+    font-size: 14px;
+  }
+}
+
+/* ==========================================================================
+   Section 4 — Lineup (Hover Accordion, 100vh)
+   ========================================================================== */
+.lineup-section {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--asphalt);
+  border-top: 1px solid var(--hairline);
+}
+
+.lineup-header {
+  padding: clamp(48px, 7vh, 80px) var(--gutter) clamp(24px, 4vh, 40px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.lineup-title {
+  font-size: clamp(44px, 5.5vw, 92px);
+  font-weight: 500;
+}
+
+.lineup-accordion {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  min-height: 580px;
+  background-color: var(--asphalt);
+}
+
+/* Desktop slide proportions: 4 closed (1) + 1 open (4.3333) => ~12vw vs ~52vw */
+.lineup-slide {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--hairline);
+  background-color: var(--asphalt);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(20px, 2.5vw, 36px);
+  transition: flex-grow 0.7s var(--ease), opacity 0.8s var(--ease), transform 0.8s var(--ease);
+  outline: none;
+}
+
+.lineup-slide:last-child {
+  border-right: 0;
+}
+
+.lineup-accordion.is-inview .lineup-slide {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Scroll-into-view initial offset */
+.lineup-slide.will-reveal {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+.lineup-slide.is-open {
+  flex-grow: 4.3333;
+}
+
+.lineup-slide:focus-visible::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--xenon);
+  z-index: 10;
+}
+
+/* Shared floor hairline across the open slide at 72% height */
+.slide-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 72%;
+  height: 1px;
+  background-color: var(--hairline);
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lineup-slide.is-open .slide-floor {
+  opacity: 1;
+}
+
+/* Image stage inside slide */
+.slide-media {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.slide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Closed state crops tight on the car's front light bar on the right */
+  object-position: 84% 58%;
+  filter: grayscale(1) brightness(0.25);
+  transform: translateX(0);
+  transition: filter 0.7s var(--ease), transform 0.7s var(--ease), object-position 0.7s var(--ease), opacity 0.6s var(--ease);
+}
+
+.lineup-slide.is-open .slide-img {
+  object-fit: contain;
+  object-position: 50% 72%;
+  filter: grayscale(0) brightness(1);
+  animation: carDriveIn 0.7s var(--ease) both;
+}
+
+@keyframes carDriveIn {
+  from {
+    opacity: 0.35;
+    transform: translateX(-6%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Closed state chrome */
+.slide-closed-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  transition: opacity 0.35s var(--ease);
+}
+
+.lineup-slide.is-open .slide-closed-bar {
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.slide-num {
+  color: var(--fog);
+  font-size: clamp(16px, 1.25vw, 20px);
+}
+
+.slide-vertical-name {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: var(--bone);
+  font-size: clamp(16px, 1.25vw, 20px);
+  letter-spacing: 0.14em;
+}
+
+/* Open state content */
+.slide-open-content {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s var(--ease);
+}
+
+.lineup-slide.is-open .slide-open-content {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slide-open-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.slide-open-index {
+  color: var(--fog);
+  margin-bottom: 8px;
+}
+
+.slide-open-title {
+  font-size: clamp(52px, 5.5vw, 96px);
+  font-weight: 500;
+  color: var(--bone);
+}
+
+.slide-open-bottom {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 24px;
+  align-items: end;
+  padding-top: 12px;
+}
+
+.slide-tagline {
+  grid-column: 1 / -1;
+  font-size: clamp(20px, 1.5vw, 24px);
+  color: var(--bone);
+  max-width: 52ch;
+}
+
+.slide-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(96px, 1fr));
+  gap: 18px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 14px;
+}
+
+.slide-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slide-spec-label {
+  color: var(--fog);
+  font-size: clamp(13px, 0.9vw, 15px);
+}
+
+.slide-spec-val {
+  color: var(--bone);
+  font-size: clamp(16px, 1.25vw, 20px);
+}
+
+.slide-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.slide-swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.swatch-btn {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--hairline);
+  padding: 0;
+  transition: outline-color 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.swatch-btn.is-active {
+  outline: 1px solid var(--bone);
+  outline-offset: 2px;
+}
+
+.slide-configure {
+  white-space: nowrap;
+}
+
+/* Text reveal stagger inside newly opened slide */
+.slide-stagger {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.55s var(--ease), transform 0.65s var(--ease);
+}
+
+.lineup-slide.is-open .slide-stagger {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.lineup-slide.is-open .slide-stagger-1 {
+  transition-delay: 0.10s;
+}
+
+.lineup-slide.is-open .slide-stagger-2 {
+  transition-delay: 0.16s;
+}
+
+.lineup-slide.is-open .slide-stagger-3 {
+  transition-delay: 0.22s;
+}
+
+.lineup-slide.is-open .slide-stagger-4 {
+  transition-delay: 0.28s;
+}
+
+/* Mobile (< 768px) vertical stack */
+@media (max-width: 767px) {
+  .lineup-section {
+    min-height: auto;
+  }
+
+  .lineup-accordion {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .lineup-slide {
+    flex: none;
+    height: 72px;
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+    padding: 20px var(--gutter);
+    transition: height 0.6s var(--ease), opacity 0.8s var(--ease), transform 0.8s var(--ease);
+  }
+
+  .lineup-slide.is-open {
+    flex: none;
+    height: 540px;
+  }
+
+  .slide-closed-bar {
+    flex-direction: row;
+    align-items: center;
+    height: 32px;
+  }
+
+  .slide-vertical-name {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .slide-img {
+    object-fit: cover;
+    object-position: 84% 58%;
+  }
+
+  .lineup-slide.is-open .slide-img {
+    object-fit: contain;
+    object-position: 50% 42%;
+  }
+
+  .slide-floor {
+    top: 52%;
+  }
+
+  .slide-open-bottom {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .slide-controls {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   Section 5 — Reserve (100vh)
+   ========================================================================== */
+.reserve-section {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(64px, 10vh, 120px) var(--gutter);
+  background-color: var(--asphalt);
+  border-top: 1px solid var(--hairline);
+}
+
+.reserve-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 24px;
+}
+
+.reserve-title {
+  font-size: clamp(56px, 8vw, 136px);
+  font-weight: 500;
+}
+
+.reserve-copy {
+  color: var(--bone);
+  font-size: clamp(19px, 1.45vw, 24px);
+  max-width: 52ch;
+}
+
+.reserve-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 20px 42px;
+  font-size: clamp(15px, 1.15vw, 18px);
+  border: 1px solid var(--xenon);
+  color: var(--xenon);
+  background-color: transparent;
+  transition: background-color 0.4s var(--ease), color 0.4s var(--ease);
+}
+
+.reserve-btn-tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: var(--taillight);
+  opacity: 0;
+  transition: opacity 0.25s var(--ease);
+}
+
+.reserve-btn:hover,
+.reserve-btn:focus-visible {
+  background-color: var(--xenon);
+  color: var(--asphalt);
+}
+
+.reserve-btn:hover .reserve-btn-tick,
+.reserve-btn:focus-visible .reserve-btn-tick {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.footer {
+  border-top: 1px solid var(--hairline);
+  background-color: var(--asphalt);
+  padding: clamp(48px, 7vh, 84px) var(--gutter);
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, 1fr);
+  gap: 36px;
+}
+
+.footer-wordmark {
+  font-size: clamp(26px, 2.2vw, 36px);
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+
+.footer-legal {
+  color: var(--fog);
+  font-size: clamp(14px, 1vw, 16px);
+}
+
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-col-title {
+  color: var(--fog);
+  margin-bottom: 6px;
+  font-size: clamp(13px, 0.9vw, 15px);
+  font-weight: 500;
+}
+
+.footer-col a {
+  color: var(--bone);
+  font-size: clamp(14px, 1vw, 16px);
+  width: fit-content;
+  border-bottom: 1px solid transparent;
+  transition: color 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+
+.footer-col a:hover,
+.footer-col a:focus-visible {
+  color: var(--xenon);
+  border-color: var(--xenon);
+}
+
+@media (max-width: 767px) {
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+/* ==========================================================================
+   Modal (Flat solid --asphalt, 1px --hairline, no blur/shadow)
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background-color: var(--asphalt);
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-panel {
+  width: min(560px, 100%);
+  background-color: var(--graphite);
+  border: 1px solid var(--hairline);
+  padding: clamp(24px, 4vw, 44px);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.modal-eyebrow,
+.modal-close {
+  color: var(--fog);
+}
+
+.modal-close:hover {
+  color: var(--xenon);
+}
+
+.modal-title {
+  font-size: clamp(28px, 4vw, 48px);
+  margin-bottom: 28px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-field label,
+.modal-field span {
+  color: var(--fog);
+}
+
+.modal-field select,
+.modal-field input {
+  width: 100%;
+  padding: 14px;
+  background-color: var(--asphalt);
+  color: var(--bone);
+  border: 1px solid var(--hairline);
+}
+
+.modal-swatches {
+  display: flex;
+  gap: 12px;
+}
+
+.modal-confirm {
+  margin-top: 12px;
+  color: var(--xenon);
+  min-height: 18px;
+}
+
+/* ==========================================================================
+   Reduced Motion Mode
+   - No pinning: show static key frames per chapter (0%, 35%, 65%, 100%)
+     and dismantle first + last with simple fades.
+   ========================================================================== */
+.reduced-motion-sequence {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .sticky-stage {
+    position: relative;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .sequence-canvas,
+  .stage-progress,
+  .scroll-hint {
+    display: none !important;
+  }
+
+  .reduced-motion-sequence {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1px;
+    background-color: var(--hairline);
+    border-top: 1px solid var(--hairline);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .rm-frame-card {
+    background-color: var(--asphalt);
+    position: relative;
+  }
+
+  .rm-frame-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .rm-frame-caption {
+    padding: 12px var(--gutter);
+    color: var(--fog);
+  }
+
+  .hero-chapters {
+    position: relative;
+    padding: 64px var(--gutter);
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+
+  .hero-chapter {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    opacity: 1;
+  }
+
+  .hero-hud {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    padding: 24px var(--gutter);
+  }
+
+  .line-inner {
+    transform: none;
+    transition: opacity 0.4s linear;
+  }
+
+  .word-reveal-word {
+    opacity: 1;
+  }
+
+  .dismantle-header {
+    position: relative;
+    top: auto;
+    left: auto;
+    padding: 48px var(--gutter) 24px;
+  }
+
+  .dismantle-callouts {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    padding: 24px var(--gutter) 48px;
+  }
+
+  .callout {
+    position: relative;
+    opacity: 1;
+  }
+
+  .callout-svg,
+  .callout-dot {
+    display: none;
+  }
+
+  .callout-box {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    max-width: none;
+  }
+
+  .lineup-slide,
+  .lineup-slide.is-open .slide-img,
+  .line-inner {
+    animation: none;
+    transition: opacity 0.25s linear;
+  }
+}
+
+
+/* ==========================================================================
+   Readability improvements — larger supporting text across the site
+   Added after the original styles so these values take precedence.
+   ========================================================================== */
+
+html {
+  font-size: clamp(18px, 1.15vw + 5px, 22px);
+}
+
+/* Small labels and technical metadata */
+.mono,
+.section-eyebrow,
+.preloader-meta,
+.hud-chapter,
+.hud-label,
+.callout-label,
+.slide-num,
+.slide-vertical-name,
+.slide-open-index,
+.slide-spec-label,
+.footer-legal,
+.footer-col-title,
+.footer-col a,
+.modal-eyebrow,
+.modal-close,
+.modal-field label,
+.modal-field span,
+.modal-confirm {
+  font-size: clamp(15px, 1.05vw, 18px);
+}
+
+/* Main supporting copy and descriptions */
+.nav-link,
+.hero-sub,
+.hero-specs,
+.hud-value,
+.callout-text,
+.slide-tagline,
+.slide-spec-val,
+.reserve-copy,
+.text-link {
+  font-size: clamp(18px, 1.25vw, 22px);
+}
+
+/* Buttons and form controls */
+.reserve-btn,
+.modal-field select,
+.modal-field input,
+.modal-form button {
+  font-size: clamp(17px, 1.15vw, 20px);
+}
+
+.modal-field select,
+.modal-field input {
+  min-height: 52px;
+}
+
+/* Improve legibility without changing the oversized display headings */
+body {
+  line-height: 1.65;
+}
+
+.callout-text,
+.slide-tagline,
+.reserve-copy {
+  line-height: 1.55;
+}
+
+/* Keep text comfortably readable on phones */
+@media (max-width: 767px) {
+  html {
+    font-size: 17px;
+  }
+
+  .mono,
+  .section-eyebrow,
+  .preloader-meta,
+  .hud-chapter,
+  .hud-label,
+  .callout-label,
+  .slide-num,
+  .slide-vertical-name,
+  .slide-open-index,
+  .slide-spec-label,
+  .footer-legal,
+  .footer-col-title,
+  .footer-col a,
+  .modal-eyebrow,
+  .modal-close,
+  .modal-field label,
+  .modal-field span,
+  .modal-confirm {
+    font-size: 15px;
+  }
+
+  .nav-link,
+  .hero-sub,
+  .hero-specs,
+  .hud-value,
+  .callout-text,
+  .slide-tagline,
+  .slide-spec-val,
+  .reserve-copy,
+  .text-link {
+    font-size: 17px;
+  }
+
+  .reserve-btn,
+  .modal-field select,
+  .modal-field input {
+    font-size: 16px;
+  }
+}
